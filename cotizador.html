@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chatbot Cotizador</title>
+<style>
+body { font-family: 'Segoe UI', sans-serif; margin:0; background: transparent; }
+/* Botón flotante */
+#chatbot-btn { position: fixed; bottom: 25px; right: 25px; background-color: #0a4439; color: white; border: none; border-radius: 50%; width: 60px; height: 60px; font-size: 28px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+/* Ventana del chatbot */
+#chat-container { display: none; position: fixed; bottom: 100px; right: 25px; width: 350px; max-height: 520px; background-color: #ffffff; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); overflow: hidden; flex-direction: column; z-index: 9999; }
+#chat-header { background-color: #0a4439; color: white; padding: 15px; text-align: center; font-weight: bold; position: relative; }
+#chat-body { flex: 1; padding: 10px; overflow-y: auto; background: #f4f4f4; }
+.message { margin: 8px 0; padding: 10px; border-radius: 10px; max-width: 80%; }
+.bot { background-color: #e1f3f0; align-self: flex-start; }
+.user { background-color: #0a4439; color: white; align-self: flex-end; }
+input, button { width: 95%; padding: 8px; margin-top: 6px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; }
+button.enviar { background: #25d366; border: none; color: white; cursor: pointer; }
+#chat-footer { padding: 10px; background: #fff; border-top: 1px solid #ddd; }
+#close-chat { position: absolute; top: 8px; right: 10px; background: none; color: white; border: none; font-size: 18px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<button id="chatbot-btn">💬</button>
+
+<div id="chat-container">
+  <div id="chat-header">
+    Cotizador
+    <button id="close-chat">✖</button>
+  </div>
+  <div id="chat-body">
+    <div class="message bot">¡Hola! 😊 Ingresa los datos para tu cotización:</div>
+
+    <div class="message bot">¿Cuál es el producto?</div>
+    <input type="text" id="producto" placeholder="Ej: caja, lamina, single face" />
+
+    <div class="message bot">¿Cuál es el largo (mm)?</div>
+    <input type="number" id="largo" placeholder="Ej: 2400" />
+
+    <div class="message bot">¿Cuál es el ancho (mm)?</div>
+    <input type="number" id="ancho" placeholder="Ej: 1200" />
+
+    <div class="message bot">¿Cuál es la tarjeta?</div>
+    <input type="text" id="tarjeta" placeholder="Ej: tarjeta 1, tarjeta 2" />
+
+    <div class="message bot">Selecciona el test:</div>
+    <select id="test">
+      <option value="150b">150b</option>
+      <option value="150c">150c</option>
+      <option value="175b">175b</option>
+      <option value="175c">175c</option>
+      <option value="200b">200b</option>
+      <option value="200c">200c</option>
+      <option value="200bc">200bc</option>
+      <option value="250b">250b</option>
+      <option value="250c">250c</option>
+      <option value="300b">300b</option>
+      <option value="300c">300c</option>
+      <option value="400b">400b</option>
+      <option value="400c">400c</option>
+      <option value="500b">500b</option>
+      <option value="500c">500c</option>
+      <option value="500bc">500bc</option>
+    </select>
+
+    <button id="enviar">Enviar Cotización</button>
+    <div id="respuesta"></div>
+  </div>
+</div>
+
+<script>
+const btn = document.getElementById('chatbot-btn');
+const chat = document.getElementById('chat-container');
+const closeBtn = document.getElementById('close-chat');
+const enviar = document.getElementById('enviar');
+
+btn.onclick = () => chat.style.display = 'flex';
+closeBtn.onclick = () => chat.style.display = 'none';
+
+const factores = {
+  producto: { "caja": 1.2, "lamina": 1.0, "single face": 1.1 },
+  tarjeta: { "tarjeta 1": 1.1, "tarjeta 2": 1.3 },
+  test: { "150b":1, "150c":1, "175b":1.1, "175c":1.1, "200b":1.2, "200c":1.2, "200bc":1.25, "250b":1.3, "250c":1.3, "300b":1.4, "300c":1.4, "400b":1.5, "400c":1.5, "500b":1.6, "500c":1.6, "500bc":1.65 }
+};
+
+enviar.onclick = async () => {
+  const producto = document.getElementById('producto').value.toLowerCase();
+  const largo = parseFloat(document.getElementById('largo').value);
+  const ancho = parseFloat(document.getElementById('ancho').value);
+  const tarjeta = document.getElementById('tarjeta').value.toLowerCase();
+  const test = document.getElementById('test').value;
+
+  if(!producto || !largo || !ancho || !tarjeta){
+    alert("Por favor completa todos los campos.");
+    return;
+  }
+
+  const prodFactor = factores.producto[producto] || 1;
+  const tarjFactor = factores.tarjeta[tarjeta] || 1;
+  const testFactor = factores.test[test] || 1;
+
+  const area_m2 = (largo * ancho) / 1000000;
+  const precio = area_m2 * prodFactor * tarjFactor * testFactor;
+
+  const datos = { producto, largo, ancho, tarjeta, test, area_m2: area_m2.toFixed(3), precio: precio.toFixed(2) };
+
+  document.getElementById('respuesta').innerHTML = `📏 Área: ${datos.area_m2} m²<br>💰 Precio estimado: $${datos.precio}<br>Enviando a Google Sheets...`;
+
+  try {
+    await fetch("https://script.google.com/macros/s/AKfycbwn-D43vdqzhDNWSxQYbdt9Q7z8SS32-EiTG8ZQw5i94pTv4J1osj2-IJ6lPyrmy3Ww/exec", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(datos)
+    });
+    document.getElementById('respuesta').innerHTML += "<br>✅ Cotización enviada correctamente.";
+  } catch(e) {
+    document.getElementById('respuesta').innerHTML += "<br>❌ Error al enviar.";
+  }
+};
+</script>
+</body>
+</html>
+
