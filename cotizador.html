@@ -1,125 +1,302 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Chatbot Cotizador</title>
-<style>
-body { font-family: 'Segoe UI', sans-serif; margin:0; background: transparent; }
-/* Botón flotante */
-#chatbot-btn { position: fixed; bottom: 25px; right: 25px; background-color: #0a4439; color: white; border: none; border-radius: 50%; width: 60px; height: 60px; font-size: 28px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
-/* Ventana del chatbot */
-#chat-container { display: none; position: fixed; bottom: 100px; right: 25px; width: 350px; max-height: 520px; background-color: #ffffff; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); overflow: hidden; flex-direction: column; z-index: 9999; }
-#chat-header { background-color: #0a4439; color: white; padding: 15px; text-align: center; font-weight: bold; position: relative; }
-#chat-body { flex: 1; padding: 10px; overflow-y: auto; background: #f4f4f4; }
-.message { margin: 8px 0; padding: 10px; border-radius: 10px; max-width: 80%; }
-.bot { background-color: #e1f3f0; align-self: flex-start; }
-.user { background-color: #0a4439; color: white; align-self: flex-end; }
-input, button { width: 95%; padding: 8px; margin-top: 6px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; }
-button.enviar { background: #25d366; border: none; color: white; cursor: pointer; }
-#chat-footer { padding: 10px; background: #fff; border-top: 1px solid #ddd; }
-#close-chat { position: absolute; top: 8px; right: 10px; background: none; color: white; border: none; font-size: 18px; cursor: pointer; }
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cotizador de cajas</title>
+  <style>
+    :root{--bg:#f6f7fb;--card:#ffffff;--accent:#0f62fe;--muted:#666;}
+    body{font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:var(--bg); margin:0; padding:24px; color:#111;}
+    .container{max-width:980px;margin:0 auto;}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    h1{margin:0;font-size:1.4rem}
+    .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 2px 10px rgba(12,20,50,0.06);}
+    form .row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    label{font-size:0.85rem;color:var(--muted);display:block;margin-bottom:6px}
+    input[type="number"], select, input[type="text"]{padding:8px 10px;border:1px solid #e3e6ee;border-radius:8px;width:100%;box-sizing:border-box}
+    .col{flex:1;min-width:160px}
+    .small{width:120px}
+    .actions{display:flex;gap:12px;align-items:center;margin-top:12px}
+    button{background:var(--accent);color:#fff;border:0;padding:10px 14px;border-radius:10px;cursor:pointer}
+    button.secondary{background:#eef3ff;color:var(--accent);border:1px solid rgba(15,98,254,0.12)}
+    .result{margin-top:16px;padding:14px;border-radius:10px;background:linear-gradient(180deg,#fbfdff,#ffffff);display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .result .left{min-width:0}
+    .kpi{font-weight:700;font-size:1.2rem}
+    .muted{color:var(--muted);font-size:0.9rem}
+    footer{margin-top:14px;color:var(--muted);font-size:0.85rem}
+    .send-checkbox{display:flex;align-items:center;gap:8px}
+    .note{font-size:0.85rem;color:#8a8f9a}
+    @media(max-width:640px){ .row{flex-direction:column} .actions{flex-direction:column;align-items:stretch} }
+  </style>
 </head>
 <body>
+  <div class="container">
+    <header>
+      <div class="card" style="padding:10px 14px;display:inline-block;"><strong>📦</strong></div>
+      <div>
+        <h1>Cotizador de cajas</h1>
+        <div class="muted">Calcula área, costo material, impresión y precio unitario</div>
+      </div>
+    </header>
 
-<button id="chatbot-btn">💬</button>
+    <div class="card" id="cotizadorCard">
+      <form id="formCotizador" onsubmit="event.preventDefault(); calcular();">
+        <div class="row">
+          <div class="col">
+            <label for="largo">Largo (mm)</label>
+            <input id="largo" type="number" min="1" step="1" value="300" required />
+          </div>
+          <div class="col">
+            <label for="ancho">Ancho (mm)</label>
+            <input id="ancho" type="number" min="1" step="1" value="200" required />
+          </div>
+          <div class="col">
+            <label for="alto">Alto (mm)</label>
+            <input id="alto" type="number" min="1" step="1" value="150" required />
+          </div>
+          <div class="col small">
+            <label for="cantidad">Cantidad</label>
+            <input id="cantidad" type="number" min="1" step="1" value="100" required />
+          </div>
+        </div>
 
-<div id="chat-container">
-  <div id="chat-header">
-    Cotizador
-    <button id="close-chat">✖</button>
+        <div class="row">
+          <div class="col">
+            <label for="material">Material</label>
+            <select id="material">
+              <option value="corrugado_simple">Corrugado simple (K=1)</option>
+              <option value="corrugado_doble">Corrugado doble (K=1.5)</option>
+              <option value="carton_ondulado">Cartón ondulado (K=1.2)</option>
+              <option value="microcorrugado">Microcorrugado (K=1.3)</option>
+            </select>
+          </div>
+          <div class="col small">
+            <label for="gramaje">Gramaje aproximado (g/m²)</label>
+            <input id="gramaje" type="number" min="80" step="10" value="200" />
+          </div>
+          <div class="col small">
+            <label for="impresion">Impresión</label>
+            <select id="impresion">
+              <option value="none">Sin impresión</option>
+              <option value="onecolor">1 color</option>
+              <option value="fullcolor">Full color</option>
+            </select>
+          </div>
+          <div class="col small">
+            <label for="acabado">Acabado</label>
+            <select id="acabado">
+              <option value="ninguno">Ninguno</option>
+              <option value="barniz">Barniz UV</option>
+              <option value="plastificado">Plastificado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col">
+            <label for="notaCliente">Nombre o referencia del cliente (opcional)</label>
+            <input id="notaCliente" type="text" placeholder="Ej: Empresa X - Pedido Abril" />
+          </div>
+
+          <div class="col" style="min-width:220px;">
+            <label>Enviar cotización</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <div class="send-checkbox">
+                <input id="sendToSheet" type="checkbox" />
+                <label for="sendToSheet" class="note">Guardar en Google Sheets (requiere webhook)</label>
+              </div>
+              <input id="webhookUrl" type="text" placeholder="Pega aquí la URL del Webhook (opcional)" style="flex:1" />
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" onclick="calcular()">Calcular cotización</button>
+          <button type="button" class="secondary" onclick="resetForm()">Restablecer</button>
+          <div style="flex:1"></div>
+          <div class="note">Área calculada en m² por caja y precio unitario aproximado.</div>
+        </div>
+      </form>
+
+      <div id="resultado" class="result" style="display:none">
+        <div class="left">
+          <div class="kpi" id="precioUnitario">USD 0.00 / unidad</div>
+          <div class="muted" id="detalleCalc">Detalle: —</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">Total pedido</div>
+          <div class="kpi" id="precioTotal">USD 0.00</div>
+        </div>
+      </div>
+
+      <footer>
+        <div class="muted">Ajusta los precios base en el script para reflejar tus costos reales. El envío a Google Sheets requiere desplegar el script de Apps Script (instrucciones más abajo).</div>
+      </footer>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Cómo funciona la cotización (resumen)</h3>
+      <ol>
+        <li>Calculamos el área total de material por caja (m²) considerando a modo ejemplo una caja tipo plegable.</li>
+        <li>Multiplicamos por un precio base por m² según material y aplicamos multiplicadores por impresión, acabado y mano de obra.</li>
+        <li>Mostramos precio unitario y total por cantidad.</li>
+      </ol>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Google Apps Script (pegar en un nuevo proyecto)</h3>
+      <pre style="white-space:pre-wrap;background:#f3f4f7;padding:10px;border-radius:8px;">
+/**
+ * Script para recibir POST y guardar en Google Sheet.
+ * - Crea una hoja nueva, copia el ID de la hoja o usa SpreadsheetApp.openById(ID)
+ * - Despliega como Web App (ejecutar como: yo / quién despliegue; acceso: cualquiera, incluso anónimo)
+ */
+function doPost(e) {
+  try {
+    var ss = SpreadsheetApp.openById("TU_SPREADSHEET_ID_AQUI"); // pega tu ID de Sheets
+    var sheet = ss.getSheetByName("Cotizaciones") || ss.insertSheet("Cotizaciones");
+    var data = JSON.parse(e.postData.contents);
+    var row = [
+      new Date(),
+      data.cliente || "",
+      data.largo,
+      data.ancho,
+      data.alto,
+      data.cantidad,
+      data.material,
+      data.impresion,
+      data.precioUnitario,
+      data.precioTotal,
+      data.detalle || ""
+    ];
+    sheet.appendRow(row);
+    return ContentService.createTextOutput(JSON.stringify({ success: true })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.message })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+      </pre>
+      <div class="muted">Después de desplegar copia la URL del Web App y pégala en el campo "Webhook" del cotizador para que guarde la cotización.</div>
+    </div>
+
   </div>
-  <div id="chat-body">
-    <div class="message bot">¡Hola! 😊 Ingresa los datos para tu cotización:</div>
-
-    <div class="message bot">¿Cuál es el producto?</div>
-    <input type="text" id="producto" placeholder="Ej: caja, lamina, single face" />
-
-    <div class="message bot">¿Cuál es el largo (mm)?</div>
-    <input type="number" id="largo" placeholder="Ej: 2400" />
-
-    <div class="message bot">¿Cuál es el ancho (mm)?</div>
-    <input type="number" id="ancho" placeholder="Ej: 1200" />
-
-    <div class="message bot">¿Cuál es la tarjeta?</div>
-    <input type="text" id="tarjeta" placeholder="Ej: tarjeta 1, tarjeta 2" />
-
-    <div class="message bot">Selecciona el test:</div>
-    <select id="test">
-      <option value="150b">150b</option>
-      <option value="150c">150c</option>
-      <option value="175b">175b</option>
-      <option value="175c">175c</option>
-      <option value="200b">200b</option>
-      <option value="200c">200c</option>
-      <option value="200bc">200bc</option>
-      <option value="250b">250b</option>
-      <option value="250c">250c</option>
-      <option value="300b">300b</option>
-      <option value="300c">300c</option>
-      <option value="400b">400b</option>
-      <option value="400c">400c</option>
-      <option value="500b">500b</option>
-      <option value="500c">500c</option>
-      <option value="500bc">500bc</option>
-    </select>
-
-    <button id="enviar">Enviar Cotización</button>
-    <div id="respuesta"></div>
-  </div>
-</div>
 
 <script>
-const btn = document.getElementById('chatbot-btn');
-const chat = document.getElementById('chat-container');
-const closeBtn = document.getElementById('close-chat');
-const enviar = document.getElementById('enviar');
-
-btn.onclick = () => chat.style.display = 'flex';
-closeBtn.onclick = () => chat.style.display = 'none';
-
-const factores = {
-  producto: { "caja": 1.2, "lamina": 1.0, "single face": 1.1 },
-  tarjeta: { "tarjeta 1": 1.1, "tarjeta 2": 1.3 },
-  test: { "150b":1, "150c":1, "175b":1.1, "175c":1.1, "200b":1.2, "200c":1.2, "200bc":1.25, "250b":1.3, "250c":1.3, "300b":1.4, "300c":1.4, "400b":1.5, "400c":1.5, "500b":1.6, "500c":1.6, "500bc":1.65 }
+/* ---------- PRECIOS BASE (ajusta según tus costos) ---------- */
+const pricing = {
+  base_m2_price: 1.20,      // USD por m² base (ejemplo)
+  material_multiplier: {
+    "corrugado_simple": 1.0,
+    "corrugado_doble": 1.6,
+    "carton_ondulado": 1.2,
+    "microcorrugado": 1.35
+  },
+  impresion_price: {
+    "none": 0,
+    "onecolor": 0.08,    // USD por unidad (ejemplo)
+    "fullcolor": 0.22
+  },
+  acabado_price: {
+    "ninguno": 0,
+    "barniz": 0.04,
+    "plastificado": 0.12
+  },
+  mano_obra_unit: 0.06,   // USD por unidad (montaje/corte)
+  minimo_unitario: 0.20   // precio mínimo por unidad
 };
+/* ----------------------------------------------------------- */
 
-enviar.onclick = async () => {
-  const producto = document.getElementById('producto').value.toLowerCase();
-  const largo = parseFloat(document.getElementById('largo').value);
-  const ancho = parseFloat(document.getElementById('ancho').value);
-  const tarjeta = document.getElementById('tarjeta').value.toLowerCase();
-  const test = document.getElementById('test').value;
+function mm_to_m(mm){ return mm/1000; }
 
-  if(!producto || !largo || !ancho || !tarjeta){
-    alert("Por favor completa todos los campos.");
-    return;
-  }
+function calcular(){
+  const L = Number(document.getElementById('largo').value) || 0;
+  const A = Number(document.getElementById('ancho').value) || 0;
+  const H = Number(document.getElementById('alto').value) || 0;
+  const cantidad = Math.max(1, Number(document.getElementById('cantidad').value) || 1);
+  const material = document.getElementById('material').value;
+  const impresion = document.getElementById('impresion').value;
+  const acabado = document.getElementById('acabado').value;
+  const cliente = document.getElementById('notaCliente').value || '';
 
-  const prodFactor = factores.producto[producto] || 1;
-  const tarjFactor = factores.tarjeta[tarjeta] || 1;
-  const testFactor = factores.test[test] || 1;
+  // Estimación del área de cartón por caja (m²).
+  // Fórmula simple: consideramos un patrón aproximado de corte para una caja plegable.
+  // Area aprox = (2*(L+W)*H + L*W) (en mm²), convertimos a m².
+  const area_mm2 = (2*(L + A) * H) + (L * A);
+  const area_m2 = area_mm2 / 1_000_000;
 
-  const area_m2 = (largo * ancho) / 1000000;
-  const precio = area_m2 * prodFactor * tarjFactor * testFactor;
+  // Precio base por m2
+  const baseM2 = pricing.base_m2_price;
+  const matMult = pricing.material_multiplier[material] || 1.0;
+  let costoMaterialPorCaja = area_m2 * baseM2 * matMult;
 
-  const datos = { producto, largo, ancho, tarjeta, test, area_m2: area_m2.toFixed(3), precio: precio.toFixed(2) };
+  // Impresión y acabado (por unidad)
+  const costoImpresion = pricing.impresion_price[impresion] || 0;
+  const costoAcabado = pricing.acabado_price[acabado] || 0;
 
-  document.getElementById('respuesta').innerHTML = `📏 Área: ${datos.area_m2} m²<br>💰 Precio estimado: $${datos.precio}<br>Enviando a Google Sheets...`;
+  // Mano de obra por unidad
+  const manoObra = pricing.mano_obra_unit;
 
-  try {
-    await fetch("https://script.google.com/macros/s/AKfycbwn-D43vdqzhDNWSxQYbdt9Q7z8SS32-EiTG8ZQw5i94pTv4J1osj2-IJ6lPyrmy3Ww/exec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(datos)
+  // Precio unitario estimado
+  let precioUnitario = costoMaterialPorCaja + costoImpresion + costoAcabado + manoObra;
+
+  // Asegurar precio mínimo
+  if(precioUnitario < pricing.minimo_unitario) precioUnitario = pricing.minimo_unitario;
+
+  // Redondeos y totales
+  precioUnitario = round2(precioUnitario);
+  const precioTotal = round2(precioUnitario * cantidad);
+
+  // Mostrar resultado
+  document.getElementById('precioUnitario').innerText = `USD ${precioUnitario.toFixed(2)} / unidad`;
+  document.getElementById('precioTotal').innerText = `USD ${precioTotal.toFixed(2)}`;
+  document.getElementById('detalleCalc').innerText =
+    `Área por caja ${area_m2.toFixed(3)} m² — Material x${matMult} — Impresión ${formatOpt(impresion)} (${costoImpresion.toFixed(2)}u) — Acabado ${formatOpt(acabado)} (${costoAcabado.toFixed(2)}u)`;
+
+  document.getElementById('resultado').style.display = 'flex';
+
+  // Si el usuario quiere enviar a Sheets y puso webhook, enviar
+  const send = document.getElementById('sendToSheet').checked;
+  const webhook = document.getElementById('webhookUrl').value.trim();
+  if(send && webhook){
+    // preparar payload
+    const payload = {
+      cliente: cliente,
+      largo: L, ancho: A, alto: H, cantidad: cantidad,
+      material: material, impresion: impresion,
+      precioUnitario: precioUnitario, precioTotal: precioTotal,
+      detalle: document.getElementById('detalleCalc').innerText
+    };
+    // Enviar (no esperamos respuesta detallada; se hace sincrónico usando fetch)
+    fetch(webhook, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    }).then(r => {
+      if(!r.ok) console.warn('Webhook responded with non-ok status', r.status);
+      // opcional: podríamos mostrar confirmación, pero no lo hacemos automáticamente para evitar popups.
+    }).catch(err => {
+      console.error('Error enviando webhook:', err);
     });
-    document.getElementById('respuesta').innerHTML += "<br>✅ Cotización enviada correctamente.";
-  } catch(e) {
-    document.getElementById('respuesta').innerHTML += "<br>❌ Error al enviar.";
   }
-};
+}
+
+function formatOpt(v){
+  return (v === 'none' || v === 'ninguno') ? '—' : v;
+}
+
+function round2(x){ return Math.round(x * 100) / 100; }
+
+function resetForm(){
+  document.getElementById('formCotizador').reset();
+  document.getElementById('largo').value = 300;
+  document.getElementById('ancho').value = 200;
+  document.getElementById('alto').value = 150;
+  document.getElementById('cantidad').value = 100;
+  document.getElementById('resultado').style.display = 'none';
+}
+
+/* Inicializar con cálculo rápido */
+calcular();
 </script>
 </body>
 </html>
-
